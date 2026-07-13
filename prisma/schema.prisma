@@ -28,6 +28,17 @@ model Couple {
 
   users        User[]
   sentQuestions SentQuestion[]
+  achievements  Achievement[]
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  coupleId    String
+  couple      Couple   @relation(fields: [coupleId], references: [id])
+  key         String   @unique
+  unlockedAt  DateTime @default(now())
+
+  @@index([coupleId])
 }
 
 model Question {

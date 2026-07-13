@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type AppView = 'onboarding' | 'salon' | 'explorer' | 'inbox' | 'feedback' | 'stats' | 'history'
+export type AppView = 'onboarding' | 'salon' | 'explorer' | 'inbox' | 'feedback' | 'stats' | 'history' | 'achievements'
 
 export interface User {
   id: string
@@ -62,6 +62,15 @@ interface AppState {
   // Stats
   stats: any
 
+  // Achievements
+  achievements: any[]
+  totalAchievements: number
+  unlockedCount: number
+  showAchievementUnlock: any | null
+
+  // Profile modal
+  showProfileModal: boolean
+
   // Actions
   setUser: (user: User) => void
   setCouple: (couple: Couple) => void
@@ -77,6 +86,10 @@ interface AppState {
   setFeedbackPendingCount: (count: number) => void
   setAnsweringQuestion: (question: SentQuestion | null) => void
   setStats: (stats: any) => void
+  setAchievements: (achievements: any[]) => void
+  setAchievementMeta: (total: number, unlocked: number) => void
+  setShowAchievementUnlock: (achievement: any | null) => void
+  setShowProfileModal: (show: boolean) => void
   logout: () => void
   removeExplorerQuestion: (id: string) => void
   removeInboxQuestion: (id: string) => void
@@ -101,6 +114,11 @@ export const useAppStore = create<AppState>()(
       feedbackPendingCount: 0,
       answeringQuestion: null,
       stats: null,
+      achievements: [],
+      totalAchievements: 10,
+      unlockedCount: 0,
+      showAchievementUnlock: null,
+      showProfileModal: false,
 
       setUser: (user) => set({ user }),
       setCouple: (couple) => set({ couple }),
@@ -116,6 +134,10 @@ export const useAppStore = create<AppState>()(
       setFeedbackPendingCount: (count) => set({ feedbackPendingCount: count }),
       setAnsweringQuestion: (question) => set({ answeringQuestion: question }),
       setStats: (stats) => set({ stats }),
+      setAchievements: (achievements) => set({ achievements }),
+      setAchievementMeta: (total, unlocked) => set({ totalAchievements: total, unlockedCount: unlocked }),
+      setShowAchievementUnlock: (achievement) => set({ showAchievementUnlock: achievement }),
+      setShowProfileModal: (show) => set({ showProfileModal: show }),
       logout: () =>
         set({
           user: null,
@@ -132,6 +154,11 @@ export const useAppStore = create<AppState>()(
           feedbackPendingCount: 0,
           answeringQuestion: null,
           stats: null,
+          achievements: [],
+          totalAchievements: 10,
+          unlockedCount: 0,
+          showAchievementUnlock: null,
+          showProfileModal: false,
         }),
       removeExplorerQuestion: (id) =>
         set((state) => ({

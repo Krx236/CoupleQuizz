@@ -17,7 +17,7 @@ import {
   LogOut, BarChart3, History, Copy, Check, MessageCircle, ChevronRight,
   Shield, Flame, Brain, Target, Coffee, HelpCircle, Eye, EyeOff, RotateCcw,
   Users, Zap, Lock, Moon, Sun, Calendar, Trophy, PartyPopper, AlertTriangle,
-  ChevronDown, ChevronUp, Clock, TrendingUp, Star, HeartHandshake
+  ChevronDown, ChevronUp, Clock, TrendingUp, Star, HeartHandshake, Settings, Gem
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -59,6 +59,37 @@ function relativeTime(dateStr: string): string {
   if (diffHours < 24) return `il y a ${diffHours}h`;
   if (diffDays < 7) return `il y a ${diffDays}j`;
   return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+
+// Check and unlock achievements after significant actions
+async function checkAchievements(coupleId: string) {
+  try {
+    const res = await fetch('/api/achievements', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ coupleId }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.newlyUnlocked && data.newlyUnlocked.length > 0) {
+        const store = useAppStore.getState();
+        // Show unlock notification for each new achievement
+        data.newlyUnlocked.forEach((a: any, i: number) => {
+          setTimeout(() => {
+            store.setShowAchievementUnlock(a);
+            setTimeout(() => store.setShowAchievementUnlock(null), 3500);
+          }, i * 1500);
+        });
+        // Refresh achievements list
+        const achRes = await fetch(`/api/achievements?coupleId=${coupleId}`);
+        if (achRes.ok) {
+          const achData = await achRes.json();
+          store.setAchievements(achData.achievements);
+          store.setAchievementMeta(achData.total, achData.totalUnlocked);
+        }
+      }
+    }
+  } catch {}
 }
 
 // =================== HOOKS ===================
@@ -819,7 +850,7 @@ function OnboardingView() {
 
 // =================== SALON (DASHBOARD) VIEW ===================
 function SalonView() {
-  const { user, couple, partner, setView, setSelectedCategory, pendingCount, feedbackPendingCount, setPendingCount, setFeedbackPendingCount, mySentQuestions, setMySentQuestions } = useAppStore();
+  const { user, couple, partner, setView, setSelectedCategory, pendingCount, feedbackPendingCount, setPendingCount, setFeedbackPendingCount, mySentQuestions, setMySentQuestions, setShowProfileModal, unlockedCount } = useAppStore();
   const [loading, setLoading] = useState(false);
   const { dark, toggle: toggleDark } = useDarkMode();
   const { streak, showCelebration } = useStreak();
@@ -929,6 +960,35 @@ function SalonView() {
             <p className="text-sm text-muted-foreground mt-1">Salon privé • Code: <span className="font-mono font-bold">{couple?.joinCode}</span></p>
           </div>
           <div className="flex items-center gap-1">
+            {/* Profile settings */}
+            <motion.button
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.85 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 15 }}
+              onClick={() => setShowProfileModal(true)}
+              className="w-10 h-10 rounded-xl bg-muted/80 hover:bg-muted flex items-center justify-center text-muted-foreground transition-colors"
+            >
+              <Settings className="w-5 h-5" />
+            </motion.button>
+            {/* Achievements */}
+            <motion.button
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.85 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 15 }}
+              onClick={() => setView('achievements')}
+              className="relative w-10 h-10 rounded-xl bg-muted/80 hover:bg-muted flex items-center justify-center text-muted-foreground transition-colors"
+            >
+              <Trophy className="w-5 h-5" />
+              {unlockedCount > 0 && (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute -top-1 -right-1 w-4 h-4 bg-amber-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center"
+                >
+                  {unlockedCount}
+                </motion.span>
+              )}
+            </motion.button>
             {/* Dark mode toggle */}
             <motion.button
               whileHover={{ scale: 1.1 }}
@@ -976,10 +1036,10 @@ function SalonView() {
         </div>
 
         {/* Couple info with avatars */}
-        <Card className="bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-950/30 dark:to-amber-950/30 border-rose-100 dark:border-rose-900/50 overflow-hidden">
+        <Card className="animate-breathe bg-gradient-to-r from-rose-50 to-amber-50 dark:from-rose-950/30 dark:to-amber-950/30 border-rose-100 dark:border-rose-900/50 overflow-hidden">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="flex -space-x-2">
+              <div className="flex -space-x-2 cursor-pointer" onClick={() => setShowProfileModal(true)}>
                 <div className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-400 to-pink-500 flex items-center justify-center text-white font-bold text-sm border-2 border-background z-10">
                   {user?.avatar || user?.name?.[0]?.toUpperCase() || '?'}
                 </div>
@@ -1180,6 +1240,16 @@ function ExplorerView() {
   const loadQuestions = useCallback(async () => {
     if (!user || !couple) return;
     setLoading(true);
+    // Ensure partner is loaded
+    if (!partner) {
+      try {
+        const partnerRes = await fetch(`/api/couple/partner?coupleId=${couple.id}&userId=${user.id}`);
+        if (partnerRes.ok) {
+          const partnerData = await partnerRes.json();
+          useAppStore.getState().setPartner(partnerData.partner);
+        }
+      } catch {}
+    }
     try {
       const res = await fetch(
         `/api/questions?category=${selectedCategory}&userId=${user.id}&coupleId=${couple.id}&limit=20`
@@ -1230,6 +1300,7 @@ function ExplorerView() {
       if (res.ok) {
         toast.success('Question envoyée ! ✨');
         removeExplorerQuestion(questionId);
+        if (couple) checkAchievements(couple.id);
       }
     } catch {
       toast.error("Erreur d'envoi");
@@ -1691,6 +1762,7 @@ function AnswerModal() {
         setResponse('');
         setPendingCount(Math.max(0, pendingCount - 1));
         toast.success('Réponse envoyée ! Ton partenaire va la lire.');
+        if (useAppStore.getState().couple) checkAchievements(useAppStore.getState().couple!.id);
       }
     } catch {
       toast.error('Erreur');
@@ -1819,6 +1891,7 @@ function FeedbackView() {
         } else {
           toast.info("👎 C'est le début d'un beau débat !");
         }
+        if (useAppStore.getState().couple) checkAchievements(useAppStore.getState().couple!.id);
       }
     } catch {
       toast.error('Erreur');
@@ -2363,6 +2436,291 @@ function StatsView() {
   );
 }
 
+// =================== ACHIEVEMENT UNLOCK NOTIFICATION ===================
+function AchievementUnlockNotification() {
+  const { showAchievementUnlock } = useAppStore();
+
+  return (
+    <AnimatePresence>
+      {showAchievementUnlock && (
+        <motion.div
+          initial={{ y: -120, opacity: 0, scale: 0.8 }}
+          animate={{ y: 0, opacity: 1, scale: 1 }}
+          exit={{ y: -120, opacity: 0, scale: 0.8 }}
+          transition={{ type: 'spring', damping: 20, stiffness: 300 }}
+          className="fixed top-4 left-4 right-4 z-[60] mx-auto max-w-sm"
+        >
+          <div className="bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 rounded-2xl p-4 shadow-2xl shadow-amber-200/50 dark:shadow-amber-900/30 border border-amber-300 dark:border-amber-700">
+            <div className="flex items-center gap-3">
+              <motion.div
+                animate={{ rotate: [0, -10, 10, -10, 0], scale: [1, 1.2, 1] }}
+                transition={{ duration: 0.6, repeat: 2 }}
+                className="w-14 h-14 rounded-xl bg-white/30 backdrop-blur-sm flex items-center justify-center text-3xl shrink-0"
+              >
+                {showAchievementUnlock.emoji}
+              </motion.div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold text-amber-900 dark:text-amber-100 uppercase tracking-wide">Succès débloqué !</p>
+                <p className="font-bold text-amber-950 dark:text-white truncate">{showAchievementUnlock.title}</p>
+                <p className="text-xs text-amber-800/80 dark:text-amber-200/80 truncate">{showAchievementUnlock.description}</p>
+              </div>
+              <Gem className="w-6 h-6 text-amber-900/50 dark:text-amber-200/50 shrink-0" />
+            </div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// =================== PROFILE SETTINGS MODAL ===================
+function ProfileSettingsModal() {
+  const { showProfileModal, user } = useAppStore();
+  if (!showProfileModal || !user) return null;
+  return <ProfileSettingsModalInner key={showProfileModal ? 'open' : 'closed'} />;
+}
+
+function ProfileSettingsModalInner() {
+  const { user, couple, showProfileModal, setShowProfileModal, setUser } = useAppStore();
+  const [editName, setEditName] = useState(user?.name || '');
+  const [editAvatar, setEditAvatar] = useState(user?.avatar || '💕');
+  const [saved, setSaved] = useState(false);
+
+  if (!user || !couple) return null;
+
+  const handleSave = () => {
+    if (editName.trim()) {
+      const updated = { ...user, name: editName.trim(), avatar: editAvatar };
+      setUser(updated);
+      setSaved(true);
+      setTimeout(() => {
+        setShowProfileModal(false);
+        setSaved(false);
+      }, 1000);
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {showProfileModal && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end md:items-center justify-center p-4"
+          onClick={() => !saved && setShowProfileModal(false)}
+        >
+          <motion.div
+            initial={{ y: 300, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 300, opacity: 0 }}
+            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            className="bg-card rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-border/50"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="h-2 bg-gradient-to-r from-rose-500 via-pink-500 to-amber-500" />
+            <div className="p-6 space-y-5">
+              <div className="text-center space-y-2">
+                <motion.div
+                  className="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-rose-400 to-pink-500 flex items-center justify-center text-4xl shadow-lg"
+                  animate={{ scale: saved ? [1, 1.15, 1] : 1 }}
+                  transition={{ duration: 0.4 }}
+                >
+                  {editAvatar}
+                </motion.div>
+                <h3 className="text-xl font-bold">Mon profil</h3>
+                <p className="text-xs text-muted-foreground">Modifie ton pseudo et ton avatar</p>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Pseudo</label>
+                <Input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="h-12 rounded-xl text-base"
+                  disabled={saved}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Avatar</label>
+                <div className="grid grid-cols-6 gap-2">
+                  {EMOJI_AVATARS.map((emoji) => (
+                    <motion.button
+                      key={emoji}
+                      whileHover={{ scale: 1.1 }}
+                      whileTap={{ scale: 0.9 }}
+                      onClick={() => !saved && setEditAvatar(emoji)}
+                      className={`w-full aspect-square rounded-xl text-2xl flex items-center justify-center transition-all ${
+                        editAvatar === emoji
+                          ? 'bg-rose-100 dark:bg-rose-900/40 ring-2 ring-rose-500 shadow-md scale-105'
+                          : 'bg-muted/50 hover:bg-muted'
+                      }`}
+                    >
+                      {emoji}
+                    </motion.button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Code du salon</label>
+                <div className="flex items-center gap-3 bg-muted/50 rounded-xl p-3">
+                  <span className="text-2xl font-black tracking-[0.3em] text-rose-600 dark:text-rose-400 font-mono flex-1 text-center">
+                    {couple.joinCode}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground text-center">Partage ce code avec ton partenaire</p>
+              </div>
+
+              <div className="flex gap-3">
+                <motion.div whileTap={{ scale: 0.95 }} className="flex-1">
+                  <Button
+                    variant="outline"
+                    className="w-full rounded-xl h-12"
+                    onClick={() => setShowProfileModal(false)}
+                    disabled={saved}
+                  >
+                    Annuler
+                  </Button>
+                </motion.div>
+                <motion.div whileTap={{ scale: 0.95 }} className="flex-1">
+                  <Button
+                    className="w-full rounded-xl h-12 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600"
+                    onClick={handleSave}
+                    disabled={saved || !editName.trim()}
+                  >
+                    {saved ? <><Check className="w-4 h-4 mr-2" /> Sauvé !</> : <><Sparkles className="w-4 h-4 mr-2" /> Sauvegarder</>}
+                  </Button>
+                </motion.div>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+// =================== ACHIEVEMENTS VIEW ===================
+function AchievementsView() {
+  const { couple, achievements, setAchievements, totalAchievements, unlockedCount, setAchievementMeta } = useAppStore();
+  const [loading, setLoading] = useState(true);
+
+  const loadData = useCallback(async () => {
+    if (!couple) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/achievements?coupleId=${couple.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        setAchievements(data.achievements);
+        setAchievementMeta(data.total, data.totalUnlocked);
+      }
+    } catch {} finally {
+      setLoading(false);
+    }
+  }, [couple?.id]);
+
+  useEffect(() => { loadData(); }, [loadData]);
+
+  const progressPct = totalAchievements > 0 ? (unlockedCount / totalAchievements) * 100 : 0;
+
+  return (
+    <div className="max-w-lg mx-auto px-4 pb-24">
+      {/* Header */}
+      <div className="flex items-center gap-3 pt-6 pb-4">
+        <motion.div whileTap={{ scale: 0.9 }} transition={{ type: 'spring', stiffness: 400, damping: 15 }}>
+          <Button variant="ghost" size="icon" onClick={() => useAppStore.getState().setView('salon')} className="rounded-xl">
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+        </motion.div>
+        <div className="flex-1">
+          <h2 className="font-bold text-lg flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-amber-500" />
+            Succès
+          </h2>
+          <p className="text-xs text-muted-foreground">{unlockedCount} / {totalAchievements} débloqués</p>
+        </div>
+        <Badge className="bg-gradient-to-r from-amber-400 to-amber-500 text-white border-0 rounded-full">
+          <Star className="w-3 h-3 mr-1" />
+          {Math.round(progressPct)}%
+        </Badge>
+      </div>
+
+      {/* Progress bar */}
+      {!loading && (
+        <div className="mb-5">
+          <div className="w-full bg-muted rounded-full h-3 overflow-hidden">
+            <motion.div
+              className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 rounded-full"
+              initial={{ width: 0 }}
+              animate={{ width: `${progressPct}%` }}
+              transition={{ duration: 1.2, type: 'spring', damping: 20 }}
+            />
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3">
+          {[1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-36 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          {achievements.map((ach: any, i: number) => (
+            <motion.div
+              key={ach.key}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.06, type: 'spring', damping: 20 }}
+              whileHover={{ scale: ach.unlocked ? 1.03 : 1 }}
+              whileTap={{ scale: 0.97 }}
+            >
+              <Card
+                className={`overflow-hidden border-0 transition-all duration-300 ${
+                  ach.unlocked
+                    ? 'shadow-md bg-gradient-to-br from-amber-50/80 to-yellow-50/80 dark:from-amber-950/30 dark:to-yellow-950/30'
+                    : 'opacity-50 grayscale'
+                }`}
+              >
+                <CardContent className="p-4 text-center space-y-2.5 relative">
+                  {/* Unlock glow */}
+                  {ach.unlocked && (
+                    <div className="absolute inset-0 bg-gradient-to-br from-amber-200/20 to-transparent pointer-events-none" />
+                  )}
+                  <motion.div
+                    className={`w-14 h-14 mx-auto rounded-2xl flex items-center justify-center text-3xl relative z-10 ${
+                      ach.unlocked
+                        ? 'bg-gradient-to-br from-amber-100 to-yellow-100 dark:from-amber-900/40 dark:to-yellow-900/40 shadow-sm'
+                        : 'bg-muted/80'
+                    }`}
+                    animate={ach.unlocked ? { scale: [1, 1.05, 1] } : {}}
+                    transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                  >
+                    {ach.unlocked ? ach.emoji : <Lock className="w-5 h-5 text-muted-foreground" />}
+                  </motion.div>
+                  <div className="relative z-10">
+                    <p className="font-bold text-sm">{ach.title}</p>
+                    <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">{ach.description}</p>
+                  </div>
+                  {ach.unlocked && ach.unlockedAt && (
+                    <p className="text-[10px] text-amber-600/60 dark:text-amber-400/60 relative z-10">
+                      {new Date(ach.unlockedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // =================== BOTTOM NAV ===================
 function BottomNav() {
   const { currentView, setView, pendingCount, feedbackPendingCount } = useAppStore();
@@ -2377,7 +2735,7 @@ function BottomNav() {
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-xl border-t border-border">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 nav-glass bg-background/80 backdrop-blur-2xl border-t border-border/50 shadow-[0_-4px_30px_rgba(0,0,0,0.05)]">
       <div className="max-w-lg mx-auto flex items-center justify-around h-16 px-1">
         {tabs.map((tab) => {
           const isActive = currentView === tab.key;
@@ -2447,10 +2805,17 @@ export default function HomePage() {
         {currentView === 'feedback' && <FeedbackView key="feedback" />}
         {currentView === 'history' && <HistoryView key="history" />}
         {currentView === 'stats' && <StatsView key="stats" />}
+        {currentView === 'achievements' && <AchievementsView key="achievements" />}
       </AnimatePresence>
 
       {/* Answer Modal */}
       <AnswerModal />
+
+      {/* Profile Settings Modal */}
+      <ProfileSettingsModal />
+
+      {/* Achievement Unlock Notification */}
+      <AchievementUnlockNotification />
 
       {/* Bottom Nav (only when logged in) */}
       {user && currentView !== 'onboarding' && <BottomNav />}

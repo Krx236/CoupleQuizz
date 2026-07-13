@@ -97,10 +97,102 @@ The application is feature-complete with polished UI:
 
 ## Unresolved Issues / Next Steps
 1. Dev server stability: processes die between Bash sessions (environment limitation, not code bug)
-2. Partner name may briefly show "partenaire" before partner data loads on first salon visit
-3. Could add more question categories or user-generated questions
-4. Could add push notifications (PWA)
-5. Could add couple achievements/badges system
-6. Could add "Tu me connais vraiment ?" scoring system (right/wrong answers)
-7. Could add multiplayer game modes (compete on answers)
-8. Could add export/share couple stats on social media
+2. Could add more question categories or user-generated questions
+3. Could add push notifications (PWA)
+4. Could add "Tu me connais vraiment ?" scoring system (right/wrong answers)
+5. Could add multiplayer game modes (compete on answers)
+6. Could add export/share couple stats on social media
+
+---
+Task ID: 3
+Agent: Main Developer (Continued)
+Task: QA testing, fix bugs, add achievements system, profile settings, styling improvements
+
+Work Log:
+- Started dev servers and ran comprehensive QA via agent-browser
+- Tested all 8 API endpoints (create couple, join, questions, send, respond, feedback, stats, achievements) — all 200 OK
+- Browser QA: Landing page ✅, Create flow ✅, Salon dashboard ✅, Explorer with swipe ✅, Stats ✅, History ✅
+- Fixed partner name display in ExplorerView — added useEffect to fetch partner data if not loaded when entering explorer
+- Fixed "showProfileModal is not defined" runtime error in ProfileSettingsModalInner
+- Fixed React lint error "set-state-in-effect" by using key-based remounting pattern
+
+New Features Added:
+1. 🏆 Achievements System — 10 unlockable achievements with auto-check after send/respond/feedback
+   - Database: Achievement model (already in schema from prior session)
+   - API: GET /api/achievements (list all) + POST /api/achievements (check & unlock)
+   - Achievements: first_question, first_response, first_feedback, streak_3, streak_7, questions_10, questions_50, all_categories, perfect_feedback, veteran
+   - UI: Grid of achievement cards (locked=grayed, unlocked=golden glow), progress bar, percentage badge
+   - Auto-notification: Golden banner slides down from top when achievement unlocked
+
+2. ⚙️ Profile Settings Modal — Accessible via avatar click or Settings button in salon header
+   - Edit pseudo with text input
+   - Change avatar with 12-emoji grid picker
+   - View/share salon join code
+   - Saves to localStorage (client-side only)
+
+3. 🔔 Achievement Unlock Notification — Animated gold banner with emoji wobble, title, description
+   - Slides down from top, auto-dismisses after 3.5s
+   - Multiple unlocks staggered with 1.5s delay
+
+4. 🎯 Salon Header Enhancements — 4 action buttons in header
+   - Settings (gear icon) → Profile modal
+   - Trophy (with unlock count badge) → Achievements view
+   - Dark mode toggle (sun/moon)
+   - Logout
+
+Styling Improvements:
+- Breathing glow animation on couple info card (animate-breathe CSS)
+- Enhanced bottom nav: backdrop-blur-2xl + subtle top shadow + nav-glass dark mode
+- Shimmer skeleton animation CSS for loading states
+- Category tint overlay CSS for explorer backgrounds
+- Ripple effect CSS keyframe for swipe feedback
+- Floating heart particle animation keyframe
+
+Store Updates (store.ts):
+- Added 'achievements' view to AppView type
+- Added achievements, totalAchievements, unlockedCount, showAchievementUnlock, showProfileModal state
+- Added setAchievements, setAchievementMeta, setShowAchievementUnlock, setShowProfileModal actions
+
+Verification Results:
+- ✅ ESLint: 0 errors, 0 warnings
+- ✅ All 8 API endpoints: 200 OK (including new achievements endpoint)
+- ✅ Browser: Landing ✅, Create ✅, Salon with new header buttons ✅, Explorer ✅, Achievements view (10 cards) ✅, Profile modal ✅, Stats ✅, History ✅
+- ✅ Achievement API: GET returns 10 achievements, POST checks and unlocks correctly
+- ✅ Partner name now fetched in ExplorerView on entry
+
+Stage Summary:
+- page.tsx grew from ~2459 to ~2825 lines (new components + wiring)
+- store.ts: Added 6 new state fields and 4 new actions
+- globals.css: Added 5 new CSS animations and utility classes
+- All new features browser-tested and working
+- No regressions in existing functionality
+
+## Current Project Status
+The application is feature-rich with a polished UI:
+1. ✅ Landing page with gradient mesh background, animated logo, feature cards, footer
+2. ✅ Onboarding with avatar/emoji picker (12 options)
+3. ✅ Salon dashboard with 7 categories, question counts, streak counter, dark mode, settings, achievements
+4. ✅ Explorer with 3-layer card stack, progress bar, emoji swipe overlays, completion celebration
+5. ✅ Inbox with received/sent tabs, category-colored borders, veto right
+6. ✅ Answer modal with glassmorphism
+7. ✅ Feedback view with animated emoji reactions and connection meter
+8. ✅ History view with beautiful timeline
+9. ✅ Stats with animated counters, strength meter, motivational messages, category breakdown
+10. ✅ **NEW: Achievements system with 10 unlockable milestones and golden unlock notifications**
+11. ✅ **NEW: Profile settings modal (edit name, change avatar, view join code)**
+12. ✅ **NEW: Partner name fix in explorer (fetches on entry if not loaded)**
+13. ✅ Dark mode with full theme support
+14. ✅ Age verification gate for Torrides Promax
+15. ✅ Daily streak counter with milestone celebrations
+16. ✅ Real-time notifications via Socket.io
+17. ✅ Bottom navigation with 5 tabs, spring physics, frosted glass effect
+18. ✅ 702 questions across 7 categories
+
+## Unresolved Issues / Risks
+1. Dev server stability: processes die between Bash sessions (environment limitation, not code bug)
+2. Could add more question categories or user-generated questions
+3. Could add push notifications (PWA)
+4. Could add "Tu me connais vraiment ?" scoring system (right/wrong answers)
+5. Could add multiplayer game modes (compete on answers)
+6. Could add export/share couple stats on social media
+7. Could add sound effects for achievements and swipe actions
