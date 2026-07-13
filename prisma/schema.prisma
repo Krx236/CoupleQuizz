@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  avatar    String   @default("")
+  coupleId  String?
+  couple    Couple?  @relation(fields: [coupleId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sentQuestions  SentQuestion[]  @relation("SentBy")
+  receivedQuestions SentQuestion[] @relation("ReceivedBy")
+}
+
+model Couple {
+  id          String   @id @default(cuid())
+  joinCode    String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users        User[]
+  sentQuestions SentQuestion[]
+}
+
+model Question {
+  id        String         @id @default(cuid())
+  text      String
+  category  String
+  createdAt DateTime       @default(now())
+
+  sentQuestions SentQuestion[]
+}
+
+model SentQuestion {
+  id           String   @id @default(cuid())
+  questionId   String
+  question     Question @relation(fields: [questionId], references: [id])
+  coupleId     String
+  couple       Couple   @relation(fields: [coupleId], references: [id])
+  senderId     String
+  sender       User     @relation("SentBy", fields: [senderId], references: [id])
+  receiverId   String
+  receiver     User     @relation("ReceivedBy", fields: [receiverId], references: [id])
+  status       String   @default("pending") // pending | vetoed | answered | feedback_done
+  response     String?
+  feedback     String?  // liked | disliked
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
