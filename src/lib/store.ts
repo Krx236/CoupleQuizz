@@ -41,7 +41,7 @@ interface AppState {
   // User & Couple
   user: User | null
   couple: Couple | null
-  partner: { id: string; name: string; avatar: string } | null
+  partner: { id: string; name: string; avatar: string; isConnected?: boolean } | null
 
   // Navigation
   currentView: AppView
@@ -190,6 +190,7 @@ export const useAppStore = create<AppState>()(
         user: state.user,
         couple: state.couple,
         partner: state.partner,
+        currentView: state.currentView,
       }),
     }
   )

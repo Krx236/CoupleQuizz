@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client'
-
-const db = new PrismaClient()
+import { loadEnvConfig } from '@next/env'
 
 const categories = {
   basiques: [
@@ -676,22 +674,27 @@ const categories = {
 type CategoryKey = keyof typeof categories;
 
 async function main() {
+  // This script runs outside Next.js, so it must load .env.local itself.
+  loadEnvConfig(process.cwd())
+  const { firestore } = await import('../src/lib/firebase-admin')
   console.log('Seeding questions...');
 
   const entries = Object.entries(categories) as [CategoryKey, string[]][];
 
+  let batch = firestore.batch()
+  let operations = 0
   for (const [category, questions] of entries) {
     console.log(`Seeding ${category}: ${questions.length} questions`);
 
     for (const text of questions) {
-      await db.question.create({
-        data: { text, category },
-      });
+      batch.set(firestore.collection('questions').doc(), { text, category });
+      operations++;
+      if (operations === 500) { await batch.commit(); batch = firestore.batch(); operations = 0 }
     }
   }
 
-  const total = await db.question.count();
-  console.log(`Done! Total questions seeded: ${total}`);
+  if (operations) await batch.commit();
+  console.log('Done! Questions added to Firestore.');
 }
 
 main()
@@ -699,6 +702,3 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(async () => {
-    await db.$disconnect();
-  });

@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // L'application passe par les routes API Netlify et Firebase Admin.
+    // Les clients ne doivent jamais accéder directement aux données.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
